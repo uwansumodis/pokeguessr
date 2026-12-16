@@ -327,7 +327,7 @@ body::before{z-index:-1}
 
 <div id="board" class="screen">
   <h2>Leaderboard</h2>
-  <div class="lbmeta"><span class="live"><i></i>Live</span><span>Timed mode only</span><span class="testtag">Test data</span></div>
+  <div class="lbmeta"><span class="live"><i></i>Live</span><span>Timed mode only</span></div>
   <div class="lbtabs"><button class="btn sm" data-p="week" aria-pressed="true">This week</button><button class="btn sm" data-p="all" aria-pressed="false">All time</button></div>
   <div class="lbwrap"><table id="lbTable"></table></div>
   <button class="btn" id="lbBack">Main menu</button>
@@ -914,11 +914,11 @@ function spotKey(s){
   return pre+"-"+colName(Math.round(s.x/100*C-.5))+(Math.round(s.y/100*R-.5)+1);
 }
 function updateFlag(){
-  const b=$("flagBtn");if(!flagDb||!rounds||!rounds[idx]){b.hidden=true;return}
+  const b=$("flagBtn");if(!rounds||!rounds[idx]){b.hidden=true;return}
   b.hidden=false;const done=flagged.has(spotKey(rounds[idx]));
   b.disabled=done;b.querySelector("span").textContent=done?"Flagged":"Flag";
 }
-$("flagBtn").onclick=()=>{if(flagDb)$("flagBox").hidden=false};
+$("flagBtn").onclick=()=>{$("flagBox").hidden=false};
 $("fCancel").onclick=()=>{$("flagBox").hidden=true};
 document.addEventListener("keydown",e=>{if(e.key==="Escape")$("flagBox").hidden=true});
 document.querySelectorAll("#flagBox [data-r]").forEach(b=>b.onclick=()=>sendFlag(b.dataset.r));
@@ -927,11 +927,16 @@ async function sendFlag(reason){
   const s=rounds[idx],k=spotKey(s),b=$("flagBtn");
   b.disabled=true;b.querySelector("span").textContent="Saving…";
   try{
-    const ref=flagDb.doc("flags/"+flagUid),snap=await ref.get();
-    const items=Object.assign({},snap.exists?(snap.data().items||{}):{});
-    items[k]={name:s.name,region:s.region,map:(s.mi||0)+1,reason,at:new Date().toISOString()};
-    await ref.set({items});flagged.add(k);
-  }catch(e){if(e&&e.code==="invalid_argument"){flagDb=null}}
+    if(flagDb){
+      const ref=flagDb.doc("flags/"+flagUid),snap=await ref.get();
+      const items=Object.assign({},snap.exists?(snap.data().items||{}):{});
+      items[k]={name:s.name,region:s.region,map:(s.mi||0)+1,reason,at:new Date().toISOString()};
+      await ref.set({items});flagged.add(k);
+    }else{
+      const r=await rpc("guessr_flag",{p_token:token||null,p_spot:k,p_name:s.name,p_reason:reason});
+      if(r&&r.ok){flagged.add(k);store.set("pg-flags",JSON.stringify([...flagged]))}
+    }
+  }catch(e){if(flagDb&&e&&e.code==="invalid_argument"){flagDb=null}}
   updateFlag();
 }
 (async()=>{
@@ -947,64 +952,84 @@ async function sendFlag(reason){
   }catch(e){}
 })();
 
-/* ---- leaderboard (UI preview with TEST data; real scores come from the server later) ---- */
-let ME="You (test)";
-const LB=[
- {ign:"Raichuwu",best:21840,wk:19520,games:42,ago:0},{ign:"Gengarlic",best:20915,wk:20915,games:31,ago:1},
- {ign:"MistyMains",best:19870,wk:null,games:18,ago:9},{ign:"ShinyHunt3r",best:18430,wk:17200,games:55,ago:2},
- {ign:"SnorlaxNap",best:17660,wk:15010,games:12,ago:4},{ign:"BerryBlitz",best:16205,wk:null,games:9,ago:13},
- {ign:"TrainerKai",best:15480,wk:15480,games:22,ago:1},{ign:"PidgeyPro",best:13920,wk:11030,games:7,ago:5},
- {ign:"Dittoed",best:12110,wk:null,games:4,ago:20},{ign:"SurfBoardz",best:9875,wk:9875,games:3,ago:6}
-];
-let lbPeriod="week";
-const agoTxt=d=>d===0?"Today":d===1?"Yesterday":d+"d ago";
-function rankList(period){
-  const key=period==="week"?"wk":"best";
-  return LB.filter(r=>r[key]!=null).sort((a,b)=>b[key]-a[key]).map((r,i)=>({...r,rank:i+1,score:r[key]}));
+/* ---- server (Supabase): leaderboard, PIN sign-in, flags ---- */
+const SUPA_URL="https://eqpbkwpamvgfiljnhysg.supabase.co", SUPA_KEY="sb_publishable_E4_WYhTbRfCEd5GP-qXwSg_dA6gJ_Rb";
+async function rpc(fn,args){
+  const r=await fetch(SUPA_URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:{"apikey":SUPA_KEY,"Content-Type":"application/json"},body:JSON.stringify(args||{})});
+  if(!r.ok)throw new Error("http_"+r.status);
+  return r.json();
 }
-function renderBoard(){
-  const t=$("lbTable"),rows=rankList(lbPeriod);t.textContent="";
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+let player=null,token=store.get("pg-token");
+try{JSON.parse(store.get("pg-flags")||"[]").forEach(k=>flagged.add(k))}catch(e){}
+
+/* leaderboard (Timed mode only; "this week" resets Monday 12am Eastern) */
+let lbPeriod="week",lbTimer=null;
+const agoTxt=t=>{const d=Math.floor((Date.now()-new Date(t).getTime())/864e5);return d<=0?"Today":d===1?"Yesterday":d+"d ago"};
+function lbHead(){
+  const t=$("lbTable");t.textContent="";
   const hd=t.insertRow();[["#",""],["Player",""],[lbPeriod==="week"?"Best this week":"Best score","num"],["Games","num"],["Last played","ago"]].forEach(([x,c])=>{const th=document.createElement("th");th.textContent=x;if(c)th.className=c;hd.appendChild(th)});
-  if(!rows.length){const c=t.insertRow().insertCell();c.colSpan=5;c.className="empty";c.textContent="No timed games yet.";return}
-  rows.forEach(r=>{
-    const tr=t.insertRow();if(r.rank<=3)tr.classList.add("r"+r.rank);if(r.ign===ME)tr.classList.add("me");
-    [[r.rank,"rk"],[r.ign,"pl"],[r.score.toLocaleString(),"best num"],[r.games,"num"],[agoTxt(r.ago),"ago"]].forEach(([v,c])=>{const td=tr.insertCell();td.textContent=v;td.className=c});
+  return t;
+}
+function lbMsg(text){const c=lbHead().insertRow().insertCell();c.colSpan=5;c.className="empty";c.textContent=text}
+async function renderBoard(){
+  if(!$("board").classList.contains("on")){clearInterval(lbTimer);return}
+  const period=lbPeriod;let rows;
+  try{rows=await rpc("guessr_leaderboard",{p_period:period})}catch(e){if(period===lbPeriod)lbMsg("Couldn't load the leaderboard. Check your connection and try again.");return}
+  if(period!==lbPeriod)return;
+  if(!rows.length){lbMsg(period==="week"?"No timed games this week yet.":"No timed games yet.");return}
+  const t=lbHead();
+  rows.forEach((r,i)=>{
+    const tr=t.insertRow(),rank=i+1;if(rank<=3)tr.classList.add("r"+rank);if(player&&r.ign===player)tr.classList.add("me");
+    [[rank,"rk"],[r.ign,"pl"],[Number(r.best).toLocaleString(),"best num"],[r.games,"num"],[agoTxt(r.last_played),"ago"]].forEach(([v,c])=>{const td=tr.insertCell();td.textContent=v;td.className=c});
   });
 }
-function openBoard(){lbPeriod="week";document.querySelectorAll(".lbtabs [data-p]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.p==="week"));renderBoard();show("board")}
-$("lbBtn").onclick=openBoard;$("endLbBtn").onclick=openBoard;$("lbBack").onclick=()=>show("home");
-document.querySelectorAll(".lbtabs [data-p]").forEach(b=>b.onclick=()=>{lbPeriod=b.dataset.p;document.querySelectorAll(".lbtabs [data-p]").forEach(x=>x.setAttribute("aria-pressed",x===b));renderBoard()});
-function recordTimed(total){
-  let me=LB.find(r=>r.ign===ME);const was=me?me.best:null;
-  if(!me){me={ign:ME,best:total,wk:total,games:0,ago:0};LB.push(me)}
-  me.games++;me.ago=0;me.best=Math.max(me.best,total);me.wk=Math.max(me.wk||0,total);
-  const rank=rankList("week").find(r=>r.ign===ME).rank;
-  $("endRank").textContent=(was==null||total>was?"New best! ":"")+"Rank #"+rank+" this week";
+function openBoard(){
+  lbPeriod="week";document.querySelectorAll(".lbtabs [data-p]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.p==="week"));
+  lbMsg("Loading…");show("board");renderBoard();clearInterval(lbTimer);lbTimer=setInterval(renderBoard,20000);
+}
+$("lbBtn").onclick=openBoard;$("endLbBtn").onclick=openBoard;$("lbBack").onclick=()=>{clearInterval(lbTimer);show("home")};
+document.querySelectorAll(".lbtabs [data-p]").forEach(b=>b.onclick=()=>{lbPeriod=b.dataset.p;document.querySelectorAll(".lbtabs [data-p]").forEach(x=>x.setAttribute("aria-pressed",x===b));lbMsg("Loading…");renderBoard()});
+async function recordTimed(total){
+  const el=$("endRank");
+  if(!token||!player){el.textContent="Sign in to put timed scores on the leaderboard.";return}
+  el.textContent="Saving score…";
+  try{
+    const r=await rpc("guessr_submit",{p_token:token,p_score:Math.round(total)});
+    if(r.error==="signed_out"){setPlayer(null,null);el.textContent="You were signed out. Sign in to save your next score.";return}
+    if(r.error){el.textContent="This score couldn't be saved.";return}
+    el.textContent=(r.new_best?"New best! ":"")+"Rank #"+r.rank+" this week";
+  }catch(e){el.textContent="Couldn't reach the server, so this score wasn't saved."}
 }
 
-/* ---- sign in (UI preview: accepts any 6-8 digit PIN as "Tester"; nothing is stored. Real check comes from the server later) ---- */
-let player=null;
-function setPlayer(ign){
-  const row=LB.find(r=>r.ign===ME);
-  ME=ign||"You (test)";if(row)row.ign=ME;player=ign;
+/* PIN sign-in: the server matches the PIN to an IGN and returns a sign-in token kept in this browser (the PIN itself is never stored) */
+function setPlayer(ign,tok){
+  player=ign||null;if(tok!==undefined){token=tok;store.set("pg-token",tok)}
   $("signLbl").textContent=ign||"Sign in";$("whoName").textContent=ign||"";$("acctPanel").hidden=true;
 }
-const signBox=$("signBox"),closeSign=()=>{signBox.hidden=true};
+(async()=>{if(!token)return;try{const r=await rpc("guessr_me",{p_token:token});if(r&&r.ign)setPlayer(r.ign);else setPlayer(null,null)}catch(e){}})();
+const signBox=$("signBox"),closeSign=()=>{signBox.hidden=true},signErr=t=>{$("signErr").textContent=t};
 $("signBtn").onclick=e=>{e.stopPropagation();$("tpanel").hidden=true;$("themeBtn").setAttribute("aria-expanded",false);
   if(player){$("acctPanel").hidden=!$("acctPanel").hidden;return}
-  $("signErr").textContent="";$("inPin").value="";signBox.hidden=false;$("inPin").focus()};
+  signErr("");$("inPin").value="";signBox.hidden=false;$("inPin").focus()};
 $("themeBtn").addEventListener("click",()=>{$("acctPanel").hidden=true});
 document.addEventListener("click",e=>{if(!e.target.closest(".themer"))$("acctPanel").hidden=true});
 $("signCancel").onclick=closeSign;
 signBox.addEventListener("click",e=>{if(e.target===signBox)closeSign()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!signBox.hidden)closeSign()});
-$("signForm").onsubmit=e=>{
+$("signForm").onsubmit=async e=>{
   e.preventDefault();
-  const pin=$("inPin").value.trim();
-  if(!/^\d{6,8}$/.test(pin)){$("signErr").textContent="Your PIN is 6 to 8 digits.";return}
-  $("inPin").value="";setPlayer("Tester");closeSign();
+  const pin=$("inPin").value.trim(),btn=$("signForm").querySelector("[type=submit]");
+  if(!/^\d{6,8}$/.test(pin)){signErr("Your PIN is 6 to 8 digits.");return}
+  btn.disabled=true;signErr("");
+  try{
+    const r=await rpc("guessr_login",{p_pin:pin});
+    if(r.token){$("inPin").value="";setPlayer(r.ign,r.token);closeSign()}
+    else signErr(r.error==="busy"?"Too many tries right now. Wait a few minutes and try again.":"That PIN didn't match. Check it and try again.");
+  }catch(x){signErr("Couldn't reach the server. Check your connection and try again.")}
+  btn.disabled=false;
 };
-$("signOut").onclick=()=>setPlayer(null);
+$("signOut").onclick=async()=>{const t=token;setPlayer(null,null);try{await rpc("guessr_logout",{p_token:t})}catch(e){}};
 $("copyDc").onclick=async()=>{const b=$("copyDc");try{await navigator.clipboard.writeText("uwansumodis");b.textContent="Copied"}catch(e){b.textContent="Copy failed"}setTimeout(()=>b.textContent="Copy",1600)};
 </script>
 </body>
