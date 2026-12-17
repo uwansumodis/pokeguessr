@@ -13,7 +13,8 @@
 *,*::before,*::after{box-sizing:inherit}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 html,body{height:100%;margin:0}
-body{background:var(--bgimg);color:var(--text);font-family:var(--fu);font-weight:500;letter-spacing:.03em}
+html,body{overflow-x:clip}
+body{background:var(--bgimg);background-attachment:fixed;color:var(--text);font-family:var(--fu);font-weight:500;letter-spacing:.03em}
 h1,h2,.px{font-family:var(--ft);font-weight:800;text-transform:uppercase;letter-spacing:.14em;line-height:1.3}
 h1{margin:0;font-size:clamp(26px,6vw,56px);line-height:1.1;letter-spacing:.08em;background:linear-gradient(rgba(0,0,0,.28) 1px,transparent 1px) 0 0/5px 5px,linear-gradient(90deg,rgba(0,0,0,.28) 1px,transparent 1px) 0 0/5px 5px,linear-gradient(var(--h1a),var(--h1b));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 14px color-mix(in srgb,var(--glow) 75%,transparent))}
 h2{font-size:clamp(14px,3vw,20px);margin:0;color:var(--glow-soft);text-shadow:0 0 12px var(--glow)}
@@ -43,7 +44,7 @@ button:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
 .mode::before,#result::before{inset:0;background:var(--line);clip-path:polygon(0 14px,14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
 .mode::after,#result::after{inset:2px;background:linear-gradient(var(--s-p1),var(--s-p2));clip-path:polygon(0 12px,12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}
 .mode h3{font-family:var(--ft);font-weight:800;font-size:16px;letter-spacing:.16em;text-transform:uppercase;margin:0;color:var(--glow-soft);text-shadow:0 0 10px var(--glow)}
-.mode p{font-size:15px;flex:1}
+.mode p{font-size:15px;flex:1;display:flex;align-items:center;justify-content:center}
 #game{display:none;position:fixed;inset:0;background:var(--bgimg)}
 #game.on{display:block}
 #vstage{position:absolute;left:var(--vx);right:var(--vx);bottom:var(--vb);top:calc(env(safe-area-inset-top,0px) + 64px);display:flex;align-items:center;justify-content:center}
@@ -248,6 +249,26 @@ body::before{z-index:-1}
 .maphead>*{flex:none}
 #mapTitle{white-space:nowrap}
 .hoverloc{flex:1 1 0!important;height:20px;line-height:20px;min-width:0;text-align:center;font-family:var(--fu);font-weight:500;font-size:14px;letter-spacing:.08em;color:var(--hi);text-shadow:0 0 8px var(--glow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+#dailyCard .crow{margin-top:0;flex-wrap:nowrap;gap:8px}
+#dailyCard .crow .btn{min-width:96px;padding-left:12px;padding-right:12px}
+.dstat{color:var(--glow-soft)!important;font-size:13px!important;min-height:1.2em;flex:none!important}
+.calstreak{display:flex;gap:18px;font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
+.calstreak b{color:var(--glow-soft);font-family:var(--ft);font-weight:800;font-size:16px;margin-left:6px}
+.calbox{padding:14px;border:2px solid var(--line);background:color-mix(in srgb,var(--s-p2) 85%,transparent);box-shadow:0 0 22px color-mix(in srgb,var(--halo2) 30%,transparent);width:min(420px,92vw)}
+.calnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.calnav .px{font-size:12px;color:var(--glow-soft)}
+.calnav .btn{font-size:18px;padding:2px 12px;letter-spacing:0}
+.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.calgrid .wd{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);padding-bottom:4px}
+.cday{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border:1px solid color-mix(in srgb,var(--line) 55%,transparent);border-radius:3px;font-size:13px;color:var(--mute)}
+.cday small{font-size:9px;letter-spacing:.04em;color:var(--glow-soft)}
+.cday.done{background:color-mix(in srgb,var(--glow) 22%,transparent);border-color:var(--glow);color:var(--hi);box-shadow:0 0 8px color-mix(in srgb,var(--glow) 40%,transparent)}
+.cday.today{outline:2px solid var(--glow-soft);outline-offset:1px}
+.cday.future{opacity:.35}
+.cday.blank{border:0}
+.cday.playable{background:none;font:inherit;font-size:13px;color:var(--text);border-color:var(--line);cursor:pointer;padding:0}
+.cday.playable:hover,.cday.playable:focus-visible{border-color:var(--glow);background:color-mix(in srgb,var(--glow) 10%,transparent)}
 .themer{position:absolute!important;left:28px;bottom:26px;z-index:6;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:10px}
 #themeBtn{display:flex;align-items:center;gap:8px}
 #themeBtn i{width:12px;height:12px;border-radius:2px;background:var(--glow);box-shadow:0 0 8px var(--glow)}
@@ -311,6 +332,7 @@ body::before{z-index:-1}
   <p>Spot the location from a zoomed-in picture, pick its region, then pin it on the map.</p>
   <div class="modes">
     <div class="mode"><h3>Casual</h3><p>No timer. 2 hints every round, each costs 5% of that round's points.</p><button class="btn" data-mode="casual">Play</button></div>
+    <div class="mode" id="dailyCard"><h3>Daily</h3><p>Same 5 spots for everyone, new each day. Casual rules.</p><p class="dstat" id="dailyNote"></p><div class="crow"><button class="btn" data-mode="daily">Play</button><button class="btn" id="calBtn">Calendar</button></div></div>
     <div class="mode"><h3>Timed</h3><p>45 seconds each round. 5 hints per game, each costs 10%. Ranked on the leaderboard.</p><button class="btn" data-mode="timed">Play</button></div>
   </div>
   <div class="menurow"><button class="btn" id="lbBtn">Leaderboard</button><button class="btn" id="statsBtn">Your stats</button></div>
@@ -368,6 +390,17 @@ body::before{z-index:-1}
   <div class="lbtabs"><button class="btn sm" data-p="week" aria-pressed="true">This week</button><button class="btn sm" data-p="all" aria-pressed="false">All time</button></div>
   <div class="lbwrap"><table id="lbTable"></table></div>
   <button class="btn" id="lbBack">Main menu</button>
+</div>
+
+<div id="cal" class="screen">
+  <h2>Daily calendar</h2>
+  <div class="calstreak" id="calStreak"></div>
+  <div class="calbox">
+    <div class="calnav"><button class="btn sm" id="calPrev" aria-label="Previous month">&lsaquo;</button><span class="px" id="calMonth"></span><button class="btn sm" id="calNext" aria-label="Next month">&rsaquo;</button></div>
+    <div class="calgrid" id="calGrid"></div>
+  </div>
+  <p class="statnote">Click a missed day this month to play it. New challenge at midnight Eastern.</p>
+  <div class="crow"><button class="btn" id="calPlay">Play today</button><button class="btn" id="calBack">Main menu</button></div>
 </div>
 
 <div id="stats" class="screen">
@@ -1077,7 +1110,7 @@ const TIME_LIMIT = 45, ZOOM = 3, VIEW_PX = 300, ZMAX = 5, ROUND_HINTS = 2, TIMED
 let mode, rounds, idx, scores, pickedRegion, guess, locked, timer, left, mapIdx=0, hintsLeft=0, zoomNow=1, hintsUsed=0, zoomStep=1;
 
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
-function show(id){["home","end","board","stats"].forEach(s=>$(s).classList.toggle("on",s===id));$("game").classList.toggle("on",id==="game")}
+function show(id){["home","end","board","stats","cal"].forEach(s=>$(s).classList.toggle("on",s===id));$("game").classList.toggle("on",id==="game")}
 const sumPts=()=>scores.reduce((a,b)=>a+b.pts,0);
 
 /* ---- 5-sided region picker (pentagonal prism) ---- */
@@ -1123,12 +1156,13 @@ document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>start(b.datase
 
 function hud(){
   updateHint();updateFlag();
-  $("hudL").textContent=mode==="timed"?"Timed":"Casual";
+  $("hudL").textContent=({timed:"Timed",casual:"Casual",daily:"Daily"})[mode];
+  if(mode==="daily"&&dailyKeyPlaying&&dailyKeyPlaying!==todayKey())$("hudL").textContent="Daily · "+new Date(dailyKeyPlaying+"T12:00:00Z").toLocaleString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
   const t=mode==="timed"&&!locked;
   $("hudR").textContent="Round "+(idx+1)+" of "+rounds.length+"  |  "+sumPts()+" pts"+(t?"  |  "+Math.max(left,0)+"s":"");
   $("hudR").classList.toggle("low",t&&left<=10);
 }
-function start(m){mode=m;hintsLeft=m==="timed"?TIMED_HINTS:ROUND_HINTS;rounds=shuffle(SPOTS).slice(0,ROUNDS);idx=0;scores=[];show("game");loadRound()}
+function start(m,dk){if(m==="daily"){dk=dk||todayKey();if(loadDaily()[dk]!=null)return;dailyKeyPlaying=dk}mode=m;hintsLeft=m==="timed"?TIMED_HINTS:ROUND_HINTS;rounds=m==="daily"?dailyRounds(dk):shuffle(SPOTS).slice(0,ROUNDS);idx=0;scores=[];show("game");loadRound()}
 function setMap(r,i){
   const R=REGIONS[r],M=R.maps[i||0],m=$("map"),multi=R.maps.length>1;
   mapIdx=i||0;$("hoverLoc").textContent="";
@@ -1222,7 +1256,7 @@ function loadRound(){
   const img=$("shot");
   img.style.transition="none";
   img.style.transformOrigin=(s.zx??50)+"% "+(s.zy??50)+"%";
-  hintsUsed=0;zoomNow=1;zoomStep=1;img.style.opacity="0";$("hintBtn").hidden=false;if(mode==="casual")hintsLeft=ROUND_HINTS;
+  hintsUsed=0;zoomNow=1;zoomStep=1;img.style.opacity="0";$("hintBtn").hidden=false;if(mode!=="timed")hintsLeft=ROUND_HINTS;
   img.onload=()=>{fitView();startZoom(s)};img.onerror=()=>{img.style.opacity=""};
   img.src=s.shot||placeholderShot("Zoomed-in view","#3a6fd8");
   void img.offsetWidth;
@@ -1300,13 +1334,15 @@ $("quitBtn").onclick=()=>{clearInterval(timer);$("confirm").hidden=false};
 $("cNo").onclick=()=>{$("confirm").hidden=true;if(mode==="timed"&&!locked)startTimer()};
 $("cYes").onclick=()=>{clearInterval(timer);$("confirm").hidden=true;$("result").classList.remove("on");openWin(false);show("home")};
 function finish(){
+  if(mode==="daily")recordDaily(sumPts());
+  $("again").textContent=mode==="daily"?"Calendar":"Play again";
   statGame(mode,sumPts());
   $("endLb").hidden=mode!=="timed";if(mode==="timed")recordTimed(sumPts());
   $("total").textContent=sumPts()+" / "+rounds.length*MAXPTS;
   $("recap").innerHTML=scores.map(s=>`<tr><td>${s.name}</td><td>${s.detail}</td><td>${s.pts}</td></tr>`).join("");
   show("end");
 }
-$("again").onclick=()=>start(mode);
+$("again").onclick=()=>mode==="daily"?openCal():start(mode);
 $("toHome").onclick=()=>show("home");
 
 /* ---- themes ---- */
@@ -1568,6 +1604,56 @@ $("map").addEventListener("pointermove",e=>{
 });
 const endPtr=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(!ptrs.size){pan=null;$("map").classList.remove("panning")}};
 $("map").addEventListener("pointerup",endPtr);$("map").addEventListener("pointercancel",endPtr);$("map").addEventListener("pointerleave",e=>{if(e.pointerType==="mouse")endPtr(e)});
+
+/* ---- daily challenge: same 5 spots for everyone each day (Eastern time); calendar kept in this browser ---- */
+let dailyKeyPlaying=null;
+const todayKey=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York"}).format(new Date());
+function seeded(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}
+  return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return(h>>>0)/4294967296}}
+function dailyRounds(dk){
+  const rnd=seeded("pokeguessr-"+(dk||todayKey())),a=SPOTS.slice();
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+  const out=[],names=new Set();for(const s of a){if(names.has(s.region+s.name))continue;names.add(s.region+s.name);out.push(s);if(out.length===ROUNDS)break}
+  return out;
+}
+const loadDaily=()=>{try{return JSON.parse(store.get("pg-daily")||"{}")}catch(e){return{}}};
+const dailyDone=()=>loadDaily()[todayKey()]!=null;
+function recordDaily(total){const d=loadDaily(),k=dailyKeyPlaying||todayKey();if(d[k]==null){d[k]=Math.round(total);store.set("pg-daily",JSON.stringify(d))}updateDailyCard()}
+function streaks(d){
+  const keys=Object.keys(d).sort();let best=0,run=0,prev=null;
+  for(const k of keys){const t=Date.parse(k+"T12:00:00Z");run=(prev!=null&&t-prev===864e5)?run+1:1;best=Math.max(best,run);prev=t}
+  let cur=0,t=Date.parse(todayKey()+"T12:00:00Z");if(d[todayKey()]==null)t-=864e5;
+  while(d[new Date(t).toISOString().slice(0,10)]!=null){cur++;t-=864e5}
+  return{cur,best,total:keys.length};
+}
+function updateDailyCard(){
+  const d=loadDaily(),k=todayKey(),b=document.querySelector("[data-mode=daily]"),n=$("dailyNote");
+  if(d[k]!=null){b.disabled=true;b.textContent="Done";n.textContent="Today: "+d[k].toLocaleString()+" pts"}
+  else{b.disabled=false;b.textContent="Play";const s=streaks(d);n.textContent=s.cur?"Streak: "+s.cur+" day"+(s.cur>1?"s":""):""}
+  $("calPlay").hidden=d[k]!=null;
+}
+let calY,calM;
+function renderCal(){
+  const d=loadDaily(),k=todayKey(),s=streaks(d),g=$("calGrid");g.textContent="";
+  $("calStreak").innerHTML="";[["Streak",s.cur],["Best",s.best],["Days played",s.total]].forEach(([l,v])=>{const e=document.createElement("span");e.textContent=l;const b=document.createElement("b");b.textContent=v;e.appendChild(b);$("calStreak").appendChild(e)});
+  $("calMonth").textContent=new Date(Date.UTC(calY,calM,1)).toLocaleString("en-US",{month:"long",year:"numeric",timeZone:"UTC"});
+  ["Su","Mo","Tu","We","Th","Fr","Sa"].forEach(w=>{const e=document.createElement("span");e.className="wd";e.textContent=w;g.appendChild(e)});
+  const first=new Date(Date.UTC(calY,calM,1)).getUTCDay(),days=new Date(Date.UTC(calY,calM+1,0)).getUTCDate();
+  for(let i=0;i<first;i++){const e=document.createElement("span");e.className="cday blank";g.appendChild(e)}
+  for(let day=1;day<=days;day++){
+    const key=calY+"-"+String(calM+1).padStart(2,"0")+"-"+String(day).padStart(2,"0"),play=d[key]==null&&key<k&&key.slice(0,7)===k.slice(0,7),e=document.createElement(play?"button":"span");
+    e.className="cday"+(d[key]!=null?" done":"")+(key===k?" today":"")+(key>k?" future":"")+(play?" playable":"");e.textContent=day;
+    if(play){e.title="Play "+key;e.onclick=()=>start("daily",key)}
+    if(d[key]!=null){const sm=document.createElement("small");sm.textContent=(d[key]/1000).toFixed(1)+"k";e.appendChild(sm);e.title=key+" · "+d[key].toLocaleString()+" pts"}
+    g.appendChild(e);
+  }
+  const [ty,tm]=k.split("-").map(Number);$("calNext").disabled=calY>ty||(calY===ty&&calM>=tm-1);
+}
+function openCal(){const [y,m]=todayKey().split("-").map(Number);calY=y;calM=m-1;renderCal();updateDailyCard();show("cal")}
+$("calBtn").onclick=openCal;$("calBack").onclick=()=>show("home");$("calPlay").onclick=()=>start("daily");
+$("calPrev").onclick=()=>{calM--;if(calM<0){calM=11;calY--}renderCal()};
+$("calNext").onclick=()=>{calM++;if(calM>11){calM=0;calY++}renderCal()};
+updateDailyCard();
 </script>
 </body>
 </html>
