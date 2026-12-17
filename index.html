@@ -205,6 +205,11 @@ body::before{z-index:-1}
 .who b{color:var(--glow-soft);font-weight:600}
 #signBox{position:fixed!important;inset:0;z-index:20;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 78%,transparent);padding:16px}
 #signBox[hidden]{display:none}
+#fbBox{position:fixed!important;inset:0;z-index:20;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 78%,transparent);padding:16px}
+#fbBox[hidden]{display:none}
+#fbBox .cbox{width:min(380px,92vw)}
+#fbBox b{color:var(--glow-soft);font-weight:600}
+#fbBtn{display:flex;align-items:center;gap:6px}
 #signBox .cbox{width:min(360px,92vw)}
 .field{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--mute)}
 .field input{background:var(--s-btn);border:2px solid var(--line);border-radius:3px;color:var(--text);padding:9px 10px;font:inherit;font-size:15px;letter-spacing:.08em;text-transform:none}
@@ -288,7 +293,7 @@ body::before{z-index:-1}
     <svg class="hexes" viewBox="0 0 86 96" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 4l18 10v20L22 44 4 34V14z"/><path d="M62 24l18 10v20L62 64 44 54V34z"/><path d="M22 52l18 10v20L22 92 4 82V62z"/></svg>
   </div>
   <div class="reticle" aria-hidden="true"><i class="rring"></i><i class="rlogo"></i></div>
-  <div class="themer"><div class="cornerrow"><button class="btn sm" id="themeBtn" aria-expanded="false" aria-controls="tpanel"><i></i>Theme</button><button class="btn sm" id="signBtn"><svg viewBox="0 0 12 12" width="12" height="12" fill="currentColor" aria-hidden="true"><circle cx="6" cy="3.6" r="2.6"/><path d="M1 11.5c0-2.8 2.2-4.6 5-4.6s5 1.8 5 4.6z"/></svg><span id="signLbl">Sign in</span></button></div><div class="tpanel" id="tpanel" hidden><div class="px">Theme</div></div><div class="acctpanel" id="acctPanel" hidden>Signed in as <b id="whoName"></b><button class="btn sm" id="signOut">Sign out</button></div></div>
+  <div class="themer"><div class="cornerrow"><button class="btn sm" id="themeBtn" aria-expanded="false" aria-controls="tpanel"><i></i>Theme</button><button class="btn sm" id="signBtn"><svg viewBox="0 0 12 12" width="12" height="12" fill="currentColor" aria-hidden="true"><circle cx="6" cy="3.6" r="2.6"/><path d="M1 11.5c0-2.8 2.2-4.6 5-4.6s5 1.8 5 4.6z"/></svg><span id="signLbl">Sign in</span></button><button class="btn sm" id="fbBtn"><svg viewBox="0 0 12 12" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M1 1.5h10v7H5l-3 2.5V8.5H1z"/></svg>Feedback</button></div><div class="tpanel" id="tpanel" hidden><div class="px">Theme</div></div><div class="acctpanel" id="acctPanel" hidden>Signed in as <b id="whoName"></b><button class="btn sm" id="signOut">Sign out</button></div></div>
   <h1>PokeGuessr</h1>
   <div class="chev" aria-hidden="true">&#8250;&#8250;&#8250;</div>
   <p>Spot the location from a zoomed-in picture, pick its region, then pin it on the map.</p>
@@ -306,6 +311,7 @@ body::before{z-index:-1}
     <div class="crow"><button type="button" class="btn" id="signCancel">Cancel</button><button type="submit" class="btn">Sign in</button></div>
     <p class="discord">Need a PIN? Message <b>@uwansumodis</b> on Discord. <button type="button" class="btn sm" id="copyDc">Copy</button></p>
   </form></div>
+  <div id="fbBox" hidden><div class="cbox"><div class="px">Feedback</div><p>Ideas, bugs, or a location that looks off? Message <b>@uwansumodis</b> on Discord.</p><div class="crow"><button class="btn" id="fbCopy">Copy Discord name</button><button class="btn" id="fbClose">Close</button></div></div></div>
 </div>
 
 <div id="game">
@@ -1059,6 +1065,12 @@ $("signForm").onsubmit=async e=>{
   btn.disabled=false;
 };
 $("signOut").onclick=async()=>{const t=token;setPlayer(null,null);try{await rpc("guessr_logout",{p_token:t})}catch(e){}};
+const fbBox=$("fbBox"),closeFb=()=>{fbBox.hidden=true};
+$("fbBtn").onclick=e=>{e.stopPropagation();$("tpanel").hidden=true;$("acctPanel").hidden=true;fbBox.hidden=false;$("fbCopy").focus()};
+$("fbClose").onclick=closeFb;
+fbBox.addEventListener("click",e=>{if(e.target===fbBox)closeFb()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeFb()});
+$("fbCopy").onclick=async()=>{const b=$("fbCopy");try{await navigator.clipboard.writeText("uwansumodis");b.textContent="Copied"}catch(e){b.textContent="Copy failed"}setTimeout(()=>b.textContent="Copy Discord name",1600)};
 $("copyDc").onclick=async()=>{const b=$("copyDc");try{await navigator.clipboard.writeText("uwansumodis");b.textContent="Copied"}catch(e){b.textContent="Copy failed"}setTimeout(()=>b.textContent="Copy",1600)};
 
 /* ---- timed mode unlocks when every region has screenshots; region progress chips ---- */
