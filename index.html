@@ -213,6 +213,24 @@ body::before{z-index:-1}
 .discord{font-size:13px;border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
 .discord b{color:var(--glow-soft);font-weight:600}
 #copyDc{margin-left:6px;padding:3px 8px;font-size:11px}
+
+.regprog{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:640px}
+.rp{display:flex;align-items:center;gap:7px;padding:5px 10px;border:2px solid var(--line);border-radius:3px;background:color-mix(in srgb,var(--s-p2) 80%,transparent);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.rp i{width:8px;height:8px;border-radius:2px;background:var(--c);box-shadow:0 0 6px var(--c)}
+.rp b{font-weight:600;color:var(--text)}
+.rp.off{opacity:.55}.rp.off i{background:transparent;border:1px solid var(--c);box-shadow:none}
+.mode.locked{opacity:.75}
+.lockmsg{color:var(--warn)!important;font-size:13px!important;flex:none!important}
+.statnote{font-size:13px}
+.sgrid{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:10px;width:min(640px,92vw)}
+.stile{padding:12px 10px;border:2px solid var(--line);background:color-mix(in srgb,var(--s-p2) 85%,transparent);display:flex;flex-direction:column;gap:6px;align-items:center}
+.stile span{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
+.stile b{font-family:var(--ft);font-weight:800;font-size:18px;color:var(--glow-soft);text-shadow:0 0 8px color-mix(in srgb,var(--glow) 50%,transparent)}
+#sRegions{min-width:min(640px,92vw);border-collapse:collapse}
+#sRegions th{background:var(--s-tt2);font-weight:500;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--mute);padding:9px 14px;text-align:left;border-bottom:2px solid var(--line)}
+#sRegions td{padding:9px 14px;text-align:left;color:var(--text)}
+#sRegions .num{text-align:right}
+@media (max-width:620px){.sgrid{grid-template-columns:repeat(2,1fr)}}
 .themer{position:absolute!important;left:28px;bottom:26px;z-index:6;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:10px}
 #themeBtn{display:flex;align-items:center;gap:8px}
 #themeBtn i{width:12px;height:12px;border-radius:2px;background:var(--glow);box-shadow:0 0 8px var(--glow)}
@@ -278,7 +296,8 @@ body::before{z-index:-1}
     <div class="mode"><h3>Casual</h3><p>No timer. 2 hints every round, each costs 5% of that round's points.</p><button class="btn" data-mode="casual">Play</button></div>
     <div class="mode"><h3>Timed</h3><p>45 seconds each round. 5 hints per game, each costs 10%. Ranked on the leaderboard.</p><button class="btn" data-mode="timed">Play</button></div>
   </div>
-  <div class="menurow"><button class="btn" id="lbBtn">Leaderboard</button></div>
+  <div class="menurow"><button class="btn" id="lbBtn">Leaderboard</button><button class="btn" id="statsBtn">Your stats</button></div>
+  <div class="regprog" id="regProg" aria-label="Region progress"></div>
   <div id="signBox" hidden><form class="cbox" id="signForm" autocomplete="off" novalidate>
     <div class="px">Sign in</div>
     <p>Enter your PIN.</p>
@@ -331,6 +350,14 @@ body::before{z-index:-1}
   <div class="lbtabs"><button class="btn sm" data-p="week" aria-pressed="true">This week</button><button class="btn sm" data-p="all" aria-pressed="false">All time</button></div>
   <div class="lbwrap"><table id="lbTable"></table></div>
   <button class="btn" id="lbBack">Main menu</button>
+</div>
+
+<div id="stats" class="screen">
+  <h2>Your stats</h2>
+  <p class="statnote">Saved in this browser. Casual and timed games both count.</p>
+  <div class="sgrid" id="sGrid"></div>
+  <div class="lbwrap"><table id="sRegions"></table></div>
+  <div class="crow"><button class="btn" id="sReset">Reset stats</button><button class="btn" id="sBack">Main menu</button></div>
 </div>
 
 <div id="end" class="screen">
@@ -684,7 +711,7 @@ const TIME_LIMIT = 45, ZOOM = 3, VIEW_PX = 300, ZMAX = 5, ROUND_HINTS = 2, TIMED
 let mode, rounds, idx, scores, pickedRegion, guess, locked, timer, left, mapIdx=0, hintsLeft=0, zoomNow=1, hintsUsed=0, zoomStep=1;
 
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
-function show(id){["home","end","board"].forEach(s=>$(s).classList.toggle("on",s===id));$("game").classList.toggle("on",id==="game")}
+function show(id){["home","end","board","stats"].forEach(s=>$(s).classList.toggle("on",s===id));$("game").classList.toggle("on",id==="game")}
 const sumPts=()=>scores.reduce((a,b)=>a+b.pts,0);
 
 /* ---- 5-sided region picker (pentagonal prism) ---- */
@@ -858,6 +885,7 @@ function submit(auto){
   }
   addPin(s,"a");
   scores.push({name:s.name,detail,pts});
+  {const onMap=!!(right&&guess&&guess.mi===smi);statRound({region:s.region,right,dist:onMap?Math.round(Math.hypot((guess.x-s.x)/100*M.w,(guess.y-s.y)/100*M.h)):null,pts,hints:hintsUsed})}
   $("result").innerHTML=`<div class="px" style="font-size:11px;margin-bottom:8px">${s.name}</div>${line}`;
   $("result").classList.add("on");
   const g=$("guessbtn");g.disabled=false;g.textContent=idx+1<rounds.length?"Next round":"See final score";
@@ -873,6 +901,7 @@ $("quitBtn").onclick=()=>{clearInterval(timer);$("confirm").hidden=false};
 $("cNo").onclick=()=>{$("confirm").hidden=true;if(mode==="timed"&&!locked)startTimer()};
 $("cYes").onclick=()=>{clearInterval(timer);$("confirm").hidden=true;$("result").classList.remove("on");openWin(false);show("home")};
 function finish(){
+  statGame(mode,sumPts());
   $("endLb").hidden=mode!=="timed";if(mode==="timed")recordTimed(sumPts());
   $("total").textContent=sumPts()+" / "+rounds.length*MAXPTS;
   $("recap").innerHTML=scores.map(s=>`<tr><td>${s.name}</td><td>${s.detail}</td><td>${s.pts}</td></tr>`).join("");
@@ -1031,6 +1060,50 @@ $("signForm").onsubmit=async e=>{
 };
 $("signOut").onclick=async()=>{const t=token;setPlayer(null,null);try{await rpc("guessr_logout",{p_token:t})}catch(e){}};
 $("copyDc").onclick=async()=>{const b=$("copyDc");try{await navigator.clipboard.writeText("uwansumodis");b.textContent="Copied"}catch(e){b.textContent="Copy failed"}setTimeout(()=>b.textContent="Copy",1600)};
+
+/* ---- timed mode unlocks when every region has screenshots; region progress chips ---- */
+const REGION_COUNTS=Object.fromEntries(Object.keys(REGIONS).map(r=>[r,REAL_SPOTS.filter(s=>s.region===r).length]));
+const TIMED_OPEN=Object.values(REGION_COUNTS).every(n=>n>0);
+(function(){
+  const pr=$("regProg");
+  Object.keys(REGIONS).forEach(r=>{
+    const n=REGION_COUNTS[r],c=document.createElement("span");c.className="rp"+(n?"":" off");c.style.setProperty("--c",REGIONS[r].color);
+    c.innerHTML="<i></i><b></b><em></em>";c.querySelector("b").textContent=r;c.querySelector("em").textContent=n?n+" spots":"Coming soon";c.querySelector("em").style.fontStyle="normal";
+    pr.appendChild(c);
+  });
+  if(!TIMED_OPEN){
+    const b=document.querySelector("[data-mode=timed]"),card=b.closest(".mode");
+    card.classList.add("locked");b.disabled=true;b.textContent="Coming soon";
+    const m=document.createElement("p");m.className="lockmsg";m.textContent="Unlocks once all 5 regions are in the game.";card.insertBefore(m,b);
+  }
+})();
+
+/* ---- personal stats (kept in this browser) ---- */
+const STAT0=()=>({games:{casual:0,timed:0},best:{casual:0,timed:0},rounds:0,pts:0,right:0,distSum:0,distN:0,perfect:0,hints:0,regions:{}});
+function loadStats(){try{return Object.assign(STAT0(),JSON.parse(store.get("pg-stats")||"{}"))}catch(e){return STAT0()}}
+function saveStats(st){store.set("pg-stats",JSON.stringify(st))}
+function statRound(r){
+  const st=loadStats();st.rounds++;st.pts+=r.pts;st.hints+=r.hints;if(r.right)st.right++;
+  if(r.dist!=null){st.distSum+=r.dist;st.distN++;if(r.dist<=5)st.perfect++}
+  const g=st.regions[r.region]||(st.regions[r.region]={rounds:0,right:0,pts:0});g.rounds++;g.pts+=r.pts;if(r.right)g.right++;
+  saveStats(st);
+}
+function statGame(m,total){const st=loadStats();st.games[m]=(st.games[m]||0)+1;st.best[m]=Math.max(st.best[m]||0,Math.round(total));saveStats(st)}
+const pct=(a,b)=>b?Math.round(a/b*100)+"%":"–";
+function renderStats(){
+  const st=loadStats(),g=$("sGrid");g.textContent="";
+  [["Games played",(st.games.casual+st.games.timed).toLocaleString()],["Best casual",st.best.casual?st.best.casual.toLocaleString():"–"],["Best timed",st.best.timed?st.best.timed.toLocaleString():"–"],["Rounds played",st.rounds.toLocaleString()],
+   ["Avg points / round",st.rounds?Math.round(st.pts/st.rounds).toLocaleString():"–"],["Right region",pct(st.right,st.rounds)],["Avg distance",st.distN?Math.round(st.distSum/st.distN)+" px":"–"],["Perfect guesses",st.perfect.toLocaleString()]
+  ].forEach(([l,v])=>{const d=document.createElement("div");d.className="stile";d.innerHTML="<span></span><b></b>";d.querySelector("span").textContent=l;d.querySelector("b").textContent=v;g.appendChild(d)});
+  const t=$("sRegions");t.textContent="";const hd=t.insertRow();
+  [["Region",""],["Rounds","num"],["Right region","num"],["Avg points","num"]].forEach(([x,c])=>{const th=document.createElement("th");th.textContent=x;if(c)th.className=c;hd.appendChild(th)});
+  Object.keys(REGIONS).forEach(r=>{const x=st.regions[r]||{rounds:0,right:0,pts:0},tr=t.insertRow();
+    [[r,""],[x.rounds,"num"],[pct(x.right,x.rounds),"num"],[x.rounds?Math.round(x.pts/x.rounds).toLocaleString():"–","num"]].forEach(([v,c])=>{const td=tr.insertCell();td.textContent=v;if(c)td.className=c})});
+  $("sReset").textContent="Reset stats";$("sReset").dataset.armed="";
+}
+$("statsBtn").onclick=()=>{renderStats();show("stats")};
+$("sBack").onclick=()=>show("home");
+$("sReset").onclick=()=>{const b=$("sReset");if(b.dataset.armed){store.set("pg-stats",null);renderStats()}else{b.dataset.armed="1";b.textContent="Click again to reset"}};
 </script>
 </body>
 </html>
