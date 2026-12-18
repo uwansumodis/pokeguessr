@@ -335,7 +335,7 @@ body::before{z-index:-1}
   <div class="modes">
     <div class="mode"><h3>Casual</h3><p>No timer. 2 hints every round, each costs 5% of that round's points.</p><button class="btn" data-mode="casual">Play</button></div>
     <div class="mode" id="dailyCard"><h3>Daily</h3><p>Same 5 spots for everyone, new each day. Casual rules.</p><p class="dstat" id="dailyNote"></p><div class="crow"><button class="btn" data-mode="daily">Play</button><button class="btn" id="calBtn">Calendar</button></div></div>
-    <div class="mode"><h3>Timed</h3><p>45 seconds each round. 5 hints per game, each costs 10%. Ranked on the leaderboard.</p><button class="btn" data-mode="timed">Play</button></div>
+    <div class="mode"><h3>Timed</h3><p>30 seconds each round. 5 hints per game, each costs 10%. Ranked on the leaderboard.</p><button class="btn" data-mode="timed">Play</button></div>
   </div>
   <div class="menurow"><button class="btn" id="lbBtn">Leaderboard</button><button class="btn" id="statsBtn">Your stats</button></div>
   <div class="regprog" id="regProg" aria-label="Region progress" hidden style="display:none"></div>
@@ -1541,7 +1541,7 @@ function placeholderShot(name, color){
   return svgURI(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400"><rect width="640" height="400" fill="#050d20"/><rect x="0" y="260" width="640" height="140" fill="${color}" fill-opacity=".3"/><text x="320" y="190" fill="#9cc2ff" font-family="monospace" font-size="22" text-anchor="middle">Screenshot placeholder</text><text x="320" y="225" fill="#9cc2ff" fill-opacity=".7" font-family="monospace" font-size="16" text-anchor="middle">${name}</text></svg>`);
 }
 
-const TIME_LIMIT = 45, ZOOM = 3, VIEW_PX = 300, ZMAX = 5, ROUND_HINTS = 2, TIMED_HINTS = 5, HINT_PEN = 0.05;
+const TIME_LIMIT = 30, ZOOM = 3, VIEW_PX = 300, ZMAX = 5, ROUND_HINTS = 2, TIMED_HINTS = 5, HINT_PEN = 0.05;
 let mode, rounds, idx, scores, pickedRegion, guess, locked, timer, left, mapIdx=0, hintsLeft=0, zoomNow=1, hintsUsed=0, zoomStep=1;
 
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
