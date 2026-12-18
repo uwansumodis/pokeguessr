@@ -74,6 +74,9 @@ button:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
 .pin.g{background:#ff1f3d}.pin.a{background:#39ff14}
 .total{font-family:var(--ft);font-weight:900;font-size:clamp(22px,6vw,42px);color:var(--glow-soft);text-shadow:0 0 16px var(--glow)}
 table{border-collapse:collapse;min-width:min(440px,92vw)}
+.endtag{margin-top:-6px;font-size:13px;letter-spacing:.22em;text-transform:uppercase;color:var(--mute)}
+#recap.spoil td:first-child{filter:blur(9px);user-select:none;transition:filter .25s}
+#recap td:first-child{transition:filter .25s}
 td{padding:9px 12px;border-bottom:1px solid color-mix(in srgb,var(--line) 30%,transparent);text-align:left}
 td:last-child{text-align:right;color:var(--glow-soft)}
 #iconDock{position:absolute;right:var(--fr,calc(var(--vx) + 14px));bottom:var(--fb,calc(var(--vb) + 14px));display:flex;align-items:center;gap:10px;z-index:3}
@@ -267,6 +270,7 @@ body::before{z-index:-1}
 .cday small{font-size:9px;letter-spacing:.04em;color:var(--glow-soft)}
 .cday.done{background:color-mix(in srgb,var(--glow) 22%,transparent);border-color:var(--glow);color:var(--hi);box-shadow:0 0 8px color-mix(in srgb,var(--glow) 40%,transparent)}
 .cday.today{outline:2px solid var(--glow-soft);outline-offset:1px}
+button.cday.done{font:inherit;font-size:13px;padding:0;cursor:pointer}button.cday.done:hover,button.cday.done:focus-visible{box-shadow:0 0 14px var(--glow)}
 .cday.future{opacity:.35}
 .cday.blank{border:0}
 .cday.playable{background:none;font:inherit;font-size:13px;color:var(--text);border-color:var(--line);cursor:pointer;padding:0}
@@ -423,7 +427,7 @@ body::before{z-index:-1}
     <div class="calnav"><button class="btn sm" id="calPrev" aria-label="Previous month">&lsaquo;</button><span class="px" id="calMonth"></span><button class="btn sm" id="calNext" aria-label="Next month">&rsaquo;</button></div>
     <div class="calgrid" id="calGrid"></div>
   </div>
-  <p class="statnote">Click a missed day this month to play it. New challenge at midnight Eastern.</p>
+  <p class="statnote">Click a missed day this month to play it, or a finished day to see its scores. New challenge at midnight Eastern.</p>
   <div class="crow"><button class="btn" id="calPlay">Play today</button><button class="btn" id="calBack">Main menu</button></div>
 </div>
 
@@ -450,10 +454,12 @@ body::before{z-index:-1}
     <svg class="hexes" viewBox="0 0 86 96" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 4l18 10v20L22 44 4 34V14z"/><path d="M62 24l18 10v20L62 64 44 54V34z"/><path d="M22 52l18 10v20L22 92 4 82V62z"/></svg>
   </div>
   <h2>Final score</h2>
+  <div class="endtag" id="endTag" hidden></div>
   <div class="total" id="total"></div>
   <div id="endLb" hidden><div class="endrank" id="endRank"></div><button class="btn sm" id="endLbBtn">View leaderboard</button></div>
   <table id="recap"></table>
   <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+    <button class="btn" id="hideSpots" hidden aria-pressed="false">Hide spots</button>
     <button class="btn" id="again">Play again</button>
     <button class="btn alt" id="toHome">Change mode</button>
   </div>
@@ -1791,17 +1797,31 @@ $("guessbtn").onclick=()=>{
 $("quitBtn").onclick=()=>{clearInterval(timer);$("confirm").hidden=false};
 $("cNo").onclick=()=>{$("confirm").hidden=true;if(mode==="timed"&&!locked)startTimer()};
 $("cYes").onclick=()=>{clearInterval(timer);$("confirm").hidden=true;$("result").classList.remove("on");openWin(false);show("home")};
+function fillEnd(rows,dkey){
+  const R=$("recap");R.textContent="";
+  rows.forEach(r=>{const tr=R.insertRow();r.forEach(v=>{tr.insertCell().textContent=v})});
+  const dl=!!dkey;$("hideSpots").hidden=!dl||!rows.length;$("endTag").hidden=!dl;R.classList.remove("spoil");$("hideSpots").textContent="Hide spots";$("hideSpots").setAttribute("aria-pressed","false");
+  if(dl)$("endTag").textContent="Daily · "+new Date(dkey+"T12:00:00Z").toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
+}
+function showDailyResult(k){
+  const d=loadDaily();if(d[k]==null)return;const rows=loadDailyDetail()[k]||[];
+  mode="daily";$("endLb").hidden=true;$("again").textContent="Calendar";
+  $("total").textContent=d[k]+" / "+ROUNDS*MAXPTS;fillEnd(rows,k);
+  if(!rows.length){const c=$("recap").insertRow().insertCell();c.colSpan=3;c.textContent="Round details weren't saved for this day.";c.style.textAlign="center"}
+  show("end");
+}
 function finish(){
   if(mode==="daily")recordDaily(sumPts());
   $("again").textContent=mode==="daily"?"Calendar":"Play again";
   statGame(mode,sumPts());
   $("endLb").hidden=mode!=="timed";if(mode==="timed")recordTimed(sumPts());
   $("total").textContent=sumPts()+" / "+rounds.length*MAXPTS;
-  $("recap").innerHTML=scores.map(s=>`<tr><td>${s.name}</td><td>${s.detail}</td><td>${s.pts}</td></tr>`).join("");
+  fillEnd(scores.map(s=>[s.name,s.detail,s.pts]),mode==="daily"?(dailyKeyPlaying||todayKey()):null);
   show("end");
 }
 $("again").onclick=()=>mode==="daily"?openCal():start(mode);
 $("toHome").onclick=()=>show("home");
+$("hideSpots").onclick=()=>{const on=$("recap").classList.toggle("spoil");$("hideSpots").textContent=on?"Show spots":"Hide spots";$("hideSpots").setAttribute("aria-pressed",String(on))};
 
 /* ---- themes ---- */
 const THEMES={normal:{a:"#d8bf9d",b:"#cf886e",img:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADcAAAAUCAYAAAAp46XeAAAAAXNSR0IB2cksfwAAAARnQU1BAACxjwv8YQUAAAAgY0hSTQAAeiYAAICEAAD6AAAAgOgAAHUwAADqYAAAOpgAABdwnLpRPAAAAAZiS0dEAHAAtQDUQrpxhgAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB+oDBQA5CuUkfAIAAADTSURBVFjDY2AYBaNg0AFGdIEb++f+H6qe0XBMZsTpuaHsMWweZBrOyZJlMDsup2kGnD2lLoN+nkO2GNkB2MSJAbj07t53isHVyYz6MccnqsjAwMDA8On1fazyu/edgrNdnczgjoOJwxwFcyAyjQyw6UXWT47b8OY5mGZ0NjpwdTJDcTDMA+ieQI8BGBuXXmICnZDb6FagkJu0KAE4PYcc3fiiHpsndu87hTWvECoUkPXiA8S6jex6jpyCg9ICh9R6brQSH6pgWHtuWDecR8EoGIQAAJr1cGGIPY88AAAAAElFTkSuQmCC"},fire:{a:"#ff8c3a",b:"#f05c49",img:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADcAAAAUCAYAAAAp46XeAAAAAXNSR0IB2cksfwAAAARnQU1BAACxjwv8YQUAAAAgY0hSTQAAeiYAAICEAAD6AAAAgOgAAHUwAADqYAAAOpgAABdwnLpRPAAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB+oMEBMDKO4azsoAAAEaSURBVFjDY2AYBaNg0AFGdIH/PVb/h6xnSo6h+IdpyHhMx4igEnT3M9HDUpLU4QJXzpGshYVoh+EyHIv4ur4zGGJB84woC0CqeQ7dsCvniLYA5rGgpz8Z1kmzw+l1SbPw6gsqMqF6SqZqskT3GAMDA5wOevoThYaxYXxssY0RuBR7DlsMkZAs0D2B7hlkz6J7nLYxR06mRwtV9BhDSbJoYvAki0UtNWKPiWABQYKBxOQbmBqM5EpunsPjPiZaJAfkmMAWk8geJCrWyExVLCSFELZ8h2Yp1hiAqUHSD1eHRY5adSwT1SvbAWqdkJcskUMU3RJiLMWnhlL9pHiO0WMKI9kOwiaOLEYo2RHSj88MqDr0hvMoGAWDEAAA0SF4Vk4Iv6EAAAAASUVORK5CYII="},water:{a:"#009ff3",b:"#1318ec",img:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADcAAAAUCAYAAAAp46XeAAAAAXNSR0IB2cksfwAAAARnQU1BAACxjwv8YQUAAAAgY0hSTQAAeiYAAICEAAD6AAAAgOgAAHUwAADqYAAAOpgAABdwnLpRPAAAAAZiS0dEAHAAtQDUQrpxhgAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB+oDBBcjAvoH3HsAAADmSURBVFjDY2AYBaNg0AFGdAGfw3//D1XPbLFlZsTpuaHsMWweZBrOyZKFrqHa2o9IJdWF9M1z2JLlljvfEPIqXDgdSyz4v72YgdGzl2j1uAIBl7uITpboBiDzkR2LjYaxYZiQGlzmkesuvJ7DFjLoMUdMDCHHEowNo5FjEd2DuGKXFHexEDKA1gCbR2B89CRJqruY0DVjMwCfoYyevShJCTl20JMcunpssYYtr5HjLsxKfP5n0uu5lTMxxcLTSRPHBsLTyUsKibyM1PPcYANInhvWlfiw9hxGw3lIJ02kJDkKRsEgBQCnHY9VhvZh5AAAAABJRU5ErkJggg=="},grass:{a:"#00e091",b:"#13afec",img:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADcAAAAUCAYAAAAp46XeAAAAAXNSR0IB2cksfwAAAARnQU1BAACxjwv8YQUAAAAgY0hSTQAAeiYAAICEAAD6AAAAgOgAAHUwAADqYAAAOpgAABdwnLpRPAAAAAZiS0dEAHAAtQDUQrpxhgAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB+oDBQIEH+GVBDkAAAEVSURBVFjD7ZaxEYMwDEVFzm0moMkS7EFJkxWSkhlShhVoKLMHS6TJBAxAimAijIwlJ845d/6NOZ0xfh/JMkBSUnTKVpH7dYxqh4/ba8zL5TOlwzmzw8UGhuFMMQB3f5VnGMgGjaS+6qbE4Z/XnCstKahmCLvD015mHkpL5f238hKgbgEAYOz6t1tVAWPXL0ZqjiTmKyUG005NMRuAGTfn6BEDUDHyTzHLQokLmrmwy3UTNqsKMib5pj+c5SM6/UhdjgB1S84JnZL8A2XLOXSg4PSb4QDm2hRLv29r5o4DxQ3nSolmWNcK3lTIhk61GXYTx25RC00xXC/BwEwYRv9ULLCtBUPCfHgxiP/i7DJ84+KclBShnm3wi8oem2PqAAAAAElFTkSuQmCC"},electric:{a:"#fcdb35",b:"#f09e41",img:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADcAAAAUCAYAAAAp46XeAAAAAXNSR0IB2cksfwAAAARnQU1BAACxjwv8YQUAAAAgY0hSTQAAeiYAAICEAAD6AAAAgOgAAHUwAADqYAAAOpgAABdwnLpRPAAAAAZiS0dEAHAAtQDUQrpxhgAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB+oDARQpNhTEji8AAAD9SURBVFjD7VbBDYMwDHQKU/DvCJmCQfrsBEiVMgFPZuDNFEhdoP9O0Sp9WTWODUnpA1DuE7jY0Tk5HAAyMjYHw4nXw/q9FlOeR6MWt+fCpAJPR7Zl+Y9Fbtfx+9zaVfGpa0V/c9SWRdUBAMD7eZkVh3CDh6Y2YWxrk+KX1qKQNM7asqg6MQl5FOoGD27wqjick+KXRloYzaPaqD7Oi8XxAEziPN1ZXqA0hxzyfIzNW9LF3yffHD8piV9jqznExKfoU7sltaWUqJ2aNtfUJrAxcpNN6e/BWpr9qTbJkj/fc1KDUGOFhqI1GY1P6Z60oeRLfK84dHGH/nHOyNggPmdruwRXJDtaAAAAAElFTkSuQmCC"},ice:{a:"#98e0ee",b:"#5975e4",img:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADcAAAAUCAYAAAAp46XeAAAAAXNSR0IB2cksfwAAAARnQU1BAACxjwv8YQUAAAAgY0hSTQAAeiYAAICEAAD6AAAAgOgAAHUwAADqYAAAOpgAABdwnLpRPAAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB+oMEBMCMgpjBvEAAAEbSURBVFjDY2AYBaNg0AFGdIEZD979H6qeyVAQQvEPEzEeC5bkw2soIXlK1RML0N3PRMgBuGhksPb5J5I8tvb5J7I9SIo+FlwSMAdgowmBySWpcHZuz2ysHiPFPHIDkhFXtGILYWIdNLkkleHK6jUMOqEhBB2A7HlcMUyKh5DzHRMxSZKQODaA7LErq9cwXFm9BisfOZZxpRxyARO+qEc3GJc4NgBzPCwGYZ5FjlFkD1M7b9IszxHjcUJJlpSAJCnmsIUcuSGpExqCkgzRYw1XnqN6Jf7655//2EKK1BjDlY9IKVDIrSZE2VkYCZaWgx3gyioES8uhAIjJIkyUhBy1YoAa+rCZQ1bDGb1iHwxJlIGBASW/jYJRMEgBAG8yugcPMUrHAAAAAElFTkSuQmCC"},fighting:{a:"#f78860",b:"#e96a4b",img:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADcAAAAUCAYAAAAp46XeAAAAAXNSR0IB2cksfwAAAARnQU1BAACxjwv8YQUAAAAgY0hSTQAAeiYAAICEAAD6AAAAgOgAAHUwAADqYAAAOpgAABdwnLpRPAAAAAZiS0dEAHAAtQDUQrpxhgAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB+oDBQELObZGI1IAAAE/SURBVFjD7VY7DsIwDA0RAxyDI1Rih0t07x1YkDoXsXAG2HsCNtiROALHgK1MrlzXLx8KopX6ljSO4/gl/tSYESN6h4kUPPdZNRTnZ8nKvO7Xej7fnhp8bF+JzZJVFDHNf9v1kF/hdb82zpbfkpiG6ScH5+WjJSvSBdTha9pebT8iEnPZE19YSuPk3OF2MZvluh41oDUuRzpFulAv4rDLnK/G885JzkdMc5pAxPlc00F7oc1d1gpfRM7GhiQdpo2b5bpFmmSkR+uILNdFNomUL+9sSDXicS6d6zOsRgpVI5T0PAz5S/h0Q/W4bkiVjM45+kbVLqSQuApFqE26YPQAsKBU52OlhaKUaUbz8tHKK9dLh7acWJuc3FRrnJSs8nZcxGUediX2DZtqWKLGGRPv/wJsBfLHkxMdGrERI3qKN1Mx8jDh1dCrAAAAAElFTkSuQmCC"},poison:{a:"#e18bff",b:"#5e4cf0",img:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADcAAAAUCAYAAAAp46XeAAAAAXNSR0IB2cksfwAAAARnQU1BAACxjwv8YQUAAAAgY0hSTQAAeiYAAICEAAD6AAAAgOgAAHUwAADqYAAAOpgAABdwnLpRPAAAAAZiS0dEAHAAtQDUQrpxhgAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB+oDBQEZBeHdLwYAAAExSURBVFjD7VY7DoMwDDUVx6DqxAW4BGcBdUMdOgUmhooN0VtxAaYK7kEHFGpcCA6/Uom3JDjG8os/McCBA7uDQQWvR13v2eEiB7Cd7z0AwOVmGIPkxogVebNig78iOOQHJmj+AxkKrj+mTvh1SaZx0u6v92DzSzCn/ISdxs73yaPKB2FlvWcczLkUZc0NpWUaJxBVfvstrKxDhsroGT6n+n06rhuwswbX3Gkst1VGhZWBsLLWIRklKqMkMBGq32fXdj4XvXpaAgDUKMhyr5JJQmHpNev5ybaBCerUvTmnYLGjcqUyqsvVX/wR5z7gaZxAWHodh4YaiqpRcPVlU+FEjv3O6XYz3c6m0qdEdFNyFrk10og2M9xEpgwSk9Jyzni0NnBaLj44qwbbLYkdOLBTvAH0SbTznYDOCgAAAABJRU5ErkJggg=="},ground:{a:"#eaaa83",b:"#b37b4e",img:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADcAAAAUCAYAAAAp46XeAAAAAXNSR0IB2cksfwAAAARnQU1BAACxjwv8YQUAAAAgY0hSTQAAeiYAAICEAAD6AAAAgOgAAHUwAADqYAAAOpgAABdwnLpRPAAAAAZiS0dEAHAAtQDUQrpxhgAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB+oDBQEhLy35WisAAAEESURBVFjDY2AYBaNg0AFGdIFXq5r/D1XPiIXVMuL03FD2GDYPMg3nZMkymB1XM2UFnN2SE0EfzyFbSm3QkhOBYv7Mg1cY0u11yDKLiVyPzTx4BY5hfGQaWQ0yH52Nbg66+ZQAsvIcLDTRQxQ5lJHVEHIkujpc5uMDr2/cJew5bIqIBeQmH0oAPvdi5DlRDWWG1zfuotDYPIErNmB5BlkNzNPExCIp6pDdS7ASh9VzMMXYPIZeoKBneFiphl7ooBcU5BQ06LEFcx+y57TrFjBi9dzVpgSiKvGJe05jxEq+i+mgqD6QPcdCjfw1WDxGlXpusHqGYMOZ2KQ5GAFykhwFo2CQAgD/KpTKSrZsbgAAAABJRU5ErkJggg=="},flying:{a:"#a0cee0",b:"#6d75cf",img:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADcAAAAUCAYAAAAp46XeAAAAAXNSR0IB2cksfwAAAARnQU1BAACxjwv8YQUAAAAgY0hSTQAAeiYAAICEAAD6AAAAgOgAAHUwAADqYAAAOpgAABdwnLpRPAAAAAZiS0dEAHAAtQDUQrpxhgAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB+oDBQIaGzK5//8AAAEESURBVFjDY2AYBaNg0AFGdIEF5x78H6qeSTBSYMTpuaHoMX1JfhS+oaQg3E9MQznZoXsMHbBQw5Lu1mYMsdLqWpxq0OVI8cjF5x+J8hhVkiXM0VfWzGHQCUmB09gALrnS6lq8AYTukYvPP+L0HNWSJbrH0D2CzoapubJmDhyjm4MsTm5ypFqegzmEkIPQ1eiEpMBjGjmAkANJX5KfaI/QxHMwx+BKigMJWEjJxMTmFZhniYlNfOpx2UtWJY5coODLxMiW4vIcMQUJIfXklKrIFTnRVQGyZ5E9icsB3a3NGAUJPsdiU0+zZElpkkB3JDGxQKp6mtdzg7l9OawbzqNgFAxCAABVWpDriode7wAAAABJRU5ErkJggg=="},psychic:{a:"#ff93fb",b:"#f04cb9",img:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADcAAAAUCAYAAAAp46XeAAAAAXNSR0IB2cksfwAAAARnQU1BAACxjwv8YQUAAAAgY0hSTQAAeiYAAICEAAD6AAAAgOgAAHUwAADqYAAAOpgAABdwnLpRPAAAAAZiS0dEAHAAtQDUQrpxhgAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB+oDBQMVG7TjiQcAAAEASURBVFjD7VbBEYMgEMRMMmMJtEItqYFHfpbgLw9qSC10kbclOJOHeWEuyyE4YqIO+4IVYffuPBGioGBzqJAYzGvYrRl9qYLm9myMM3g6clme/3l487iN4/Z6D3JZvrmUsqSHUxEcn4LWGtEoHeVSzdKyZDPX2X4cS1V7fGvNx6zSozHkqUgcuzXcnBqjzzrbs3pQZ9AcfcHNpao9HkWjwDmZ4vbC4MT0oHHPHEbCzXEjtlwDWVgDqTrZsnQRwAhJVQvxFJOlheVFeeRiAcC1rB5G56KGEvrgp5pMyjvR5pOjoeQ8zMvwwva++n9uTga+Ot8PjR3++nXoi3NBwQbxBq6muRoz5rC1AAAAAElFTkSuQmCC"},bug:{a:"#b2dd83",b:"#67d573",img:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADcAAAAUCAYAAAAp46XeAAAAAXNSR0IB2cksfwAAAARnQU1BAACxjwv8YQUAAAAgY0hSTQAAeiYAAICEAAD6AAAAgOgAAHUwAADqYAAAOpgAABdwnLpRPAAAAAZiS0dEAHAAtQDUQrpxhgAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB+oDBQI3MycmDeoAAAE0SURBVFjD7Za9DYMwEIWNxQ4M4BGo2MHKDlSMQBXJUiqPQOXMENFkAipGYACUIZLKERw+/xBDKHiVsfi5T+/5OEJOnTqcErjxGG5v2wPd2H7XRcZn11MVGY9aaDe2znde2HXGQ0PAYPF7gfkK1k9DX1BkfHcw/a1ubGdrl2isAoqMk+f9RYRUREgVHQxLjA0yXZt5zKG+GUhesVWAoi6DwWxJobEOMwTsm2F2ja3hvTB+rjNuc45iMLArhiivGMkrtija5HBeMfRcQzCsDgyQ2prGETR1DAPEak23KEg7pl0xuehyFouiBvTpltHhYMxEXRIhlTF+eg+DxAB8AZO1P/FfJaRaOAy7pQvSFMfplJL+8zxN3bSB+cZwU+dMBcRsTKHzZfDgHBKbvedNODifOnVAfQCmi8OpdaG1dgAAAABJRU5ErkJggg=="},rock:{a:"#c4ba85",b:"#cfa26e",img:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADcAAAAUCAYAAAAp46XeAAAAAXNSR0IB2cksfwAAAARnQU1BAACxjwv8YQUAAAAgY0hSTQAAeiYAAICEAAD6AAAAgOgAAHUwAADqYAAAOpgAABdwnLpRPAAAAAZiS0dEAHAAtQDUQrpxhgAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB+oDBQEiELCyJNUAAAEaSURBVFjDY2AYBaNg0AFGdIEju1r/D1XP2LhVM+L03FD2GDYPMg3nZMlCiuKX9z8zMDAwMIgr8lLF8sr+TXB2e6HfwHnu5f3PcE8hs7E5FBdoL/TDUHdo2wkGOy8LmniUiVSPwWIOFovoDkWmYWwYH+YBZDFs+ukWczCP4fIgegzCYgIXG1kMlz6aew45ZpA9SChWyXEgtWMMb7KEORjZ0dg8hkuuIMAR7lFYEoR5GlkMOUBg4jT1HMyhL+9/xushbAA51pA9CBOHFRTIYsh6SI11Qm5EqcTXzqygeiVOrWqDUOkNs4uulTipsU9u6Y3NLhYGOgBspSq5DQXkbENyw5kWSZOYJIrNsejqCXkoOL2DcbQvNAoGOQAAvAKzLUXS2GMAAAAASUVORK5CYII="},ghost:{a:"#a9a5df",b:"#b26ecf",img:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADcAAAAUCAYAAAAp46XeAAAAAXNSR0IB2cksfwAAAARnQU1BAACxjwv8YQUAAAAgY0hSTQAAeiYAAICEAAD6AAAAgOgAAHUwAADqYAAAOpgAABdwnLpRPAAAAAZiS0dEAHAAtQDUQrpxhgAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB+oDBQEYIyrLm7oAAAEySURBVFjDY2AYBaNg0AFGdIGVS+//H6qeCY9WZMTpOWI89uTqaxS+jLbooPUgC7Ga0D2FTXyweZSFXI/JaItiiD+5+pphzc5pcH6IexbJnp7Q1whnFxTV095z+ACyZ2Dg2Jn5DFYmiXC5EIYsDHUFRfUoHsGmf0JfIzyAyEkZBPMcruQooy0Kd9yxM/Ph4lYmiRh8ZEfjEsOlF9lzxHgSOc8xkRtjME/DQhnZwTCHITsWWR2yGLJaZI/DaBltUTgmFOAUJUuYBcQaTgjAPIAtRgnZ/+Tqa4LJlIVSj6EnJXweQfcEruQLU4vLs8huwedBsvMctgIFn4OIAbDSkZISk6R6DluRj610Qw59bIUAKYUCpVUAScmSkAeRYwuXxwaigqc4zw0mz4yohvMoGAWDEAAAgOKronKg6HAAAAAASUVORK5CYII="},dragon:{a:"#63b0bc",b:"#5872c7",img:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADcAAAAUCAYAAAAp46XeAAAAAXNSR0IB2cksfwAAAARnQU1BAACxjwv8YQUAAAAgY0hSTQAAeiYAAICEAAD6AAAAgOgAAHUwAADqYAAAOpgAABdwnLpRPAAAAAZiS0dEAHAAtQDUQrpxhgAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB+oDBQInA0s9LxcAAAEmSURBVFjD7VU5DsIwEBysPIGSIi+gjERPlYoOUiPlUZGoAx0VFS9wmRekoOQPUC2yje11HEsBKdNYGq0mO3sFmDHj57AwieP1/gKAW//4cGW+wj9wp91W8yNsxlwgEXqn5Gww8xdcaznBqRCSVzZGVLYNAGAJAHnNfjw1F22uzFfaXKsgUwDQnS9YH/YalxpFVUd1MBvaejLRnS8aTybpNWNCOFeMbBurQa6bIqaSZICSMXlXDMeZpkxuKETK8THNTo0s1oSrokVVQ7aNNYbjUhdn4ftP3PqHd+98y88dGHWEY4+KLT/1R+7snOtSctfLFyPb5qtLIVo+uBoQtXM206GceijI2Fi9UTvnq8xQPDdlMq0Qs8I1rz5BVXgqzgYu/xkzfgBv9OvgU8NrL/IAAAAASUVORK5CYII="},dark:{a:"#8a8aa0",b:"#a06bbf",img:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADcAAAAUCAYAAAAp46XeAAAAAXNSR0IB2cksfwAAAARnQU1BAACxjwv8YQUAAAAgY0hSTQAAeiYAAICEAAD6AAAAgOgAAHUwAADqYAAAOpgAABdwnLpRPAAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB+oMEBMEKdZcaJsAAAEBSURBVFjD7ZYxCoMwGIVfpZdw0CEOUpBunUQouPcYPVSP0V3o4tStCMUli4NHKE7tFNE/odXyU2L1WzTPP+E9kpgACwvWsaJCmh6fQzu7rkBdy16bUtdS01UfpasaOla3PYQsO/XyON8GsxHq3/nnZbnmHvCSn9v3fXwYXGta0taEK2WBUhYAgErm8ETcmle6CVoLAKGIWDw5XMGU0UrmmvmuTp+0lhO2PVfJHH6QwA+St1p3tj5p1oQbgymY1T8UT8SaSZOm2G52uN2vvbDcs8cSLhQRSlkYjVFNtZvmoX3nXpZsMxeKaPQNRR0VphvKZPfcr5hPOHrxnBpT978wC170bn6jtfvrQAAAAABJRU5ErkJggg=="},steel:{a:"#b5c1c8",b:"#7777c5",img:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADcAAAAUCAYAAAAp46XeAAAAAXNSR0IB2cksfwAAAARnQU1BAACxjwv8YQUAAAAgY0hSTQAAeiYAAICEAAD6AAAAgOgAAHUwAADqYAAAOpgAABdwnLpRPAAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB+oMEBMDEbEfRsIAAAD6SURBVFjDY2AYBaNg0AFGdIGtB0/8p9RQWUlRktQ/fv4aQy+yGLHA296CEafnhrLHsHmQiZrJYKA9hg5YaOmxzOwcOHv61ClEeaytpREuXlVTP/Cek5UURfEIMjiyaxuDjZsXVvmqmnoUz6DroRQwUdNjR3Ztg2MYH5lGVsPAwAD3GLIYNQETtZIizHE2bl7wUEenkWME2ePoYgOe59DzGLoDcSUrbEmOWsmQKjGHrfBATlrIDrVx88IQR44hWsUaWTGHq7hHD3lY6ZiZnYPhWfQCBV0vtWKRpEp8sNVjVKvEh4LHyMpzQ9FjRDWch5LH0BvOo2AUDEIAAFS3m8oezllqAAAAAElFTkSuQmCC"}};
@@ -2076,7 +2096,8 @@ function dailyRounds(dk){
 }
 const loadDaily=()=>{try{return JSON.parse(store.get("pg-daily")||"{}")}catch(e){return{}}};
 const dailyDone=()=>loadDaily()[todayKey()]!=null;
-function recordDaily(total){const d=loadDaily(),k=dailyKeyPlaying||todayKey();if(d[k]==null){d[k]=Math.round(total);store.set("pg-daily",JSON.stringify(d))}updateDailyCard()}
+function loadDailyDetail(){try{return JSON.parse(store.get("pg-daily-detail")||"{}")||{}}catch(e){return {}}}
+function recordDaily(total){const d=loadDaily(),k=dailyKeyPlaying||todayKey();if(d[k]==null){const dd=loadDailyDetail();dd[k]=scores.map(s=>[s.name,s.detail,s.pts]);store.set("pg-daily-detail",JSON.stringify(dd));d[k]=Math.round(total);store.set("pg-daily",JSON.stringify(d))}updateDailyCard()}
 function streaks(d){
   const keys=Object.keys(d).sort();let best=0,run=0,prev=null;
   for(const k of keys){const t=Date.parse(k+"T12:00:00Z");run=(prev!=null&&t-prev===864e5)?run+1:1;best=Math.max(best,run);prev=t}
@@ -2099,10 +2120,10 @@ function renderCal(){
   const first=new Date(Date.UTC(calY,calM,1)).getUTCDay(),days=new Date(Date.UTC(calY,calM+1,0)).getUTCDate();
   for(let i=0;i<first;i++){const e=document.createElement("span");e.className="cday blank";g.appendChild(e)}
   for(let day=1;day<=days;day++){
-    const key=calY+"-"+String(calM+1).padStart(2,"0")+"-"+String(day).padStart(2,"0"),play=d[key]==null&&key<k&&key.slice(0,7)===k.slice(0,7),e=document.createElement(play?"button":"span");
+    const key=calY+"-"+String(calM+1).padStart(2,"0")+"-"+String(day).padStart(2,"0"),play=d[key]==null&&key<k&&key.slice(0,7)===k.slice(0,7),e=document.createElement(play||d[key]!=null?"button":"span");
     e.className="cday"+(d[key]!=null?" done":"")+(key===k?" today":"")+(key>k?" future":"")+(play?" playable":"");e.textContent=day;
     if(play){e.title="Play "+key;e.onclick=()=>start("daily",key)}
-    if(d[key]!=null){const sm=document.createElement("small");sm.textContent=(d[key]/1000).toFixed(1)+"k";e.appendChild(sm);e.title=key+" · "+d[key].toLocaleString()+" pts"}
+    if(d[key]!=null){const sm=document.createElement("small");sm.textContent=(d[key]/1000).toFixed(1)+"k";e.appendChild(sm);e.title=key+" · "+d[key].toLocaleString()+" pts · click for details";e.onclick=()=>showDailyResult(key)}
     g.appendChild(e);
   }
   const [ty,tm]=k.split("-").map(Number);$("calNext").disabled=calY>ty||(calY===ty&&calM>=tm-1);
