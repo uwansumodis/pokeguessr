@@ -309,6 +309,27 @@ body::before{z-index:-1}
 @keyframes vcp{50%{opacity:.45}}
 @media (max-width:760px),(max-height:560px){.deco>:not(.scan){display:none}.themer{left:16px;bottom:14px}}
 @media (prefers-reduced-motion:reduce){.scan,.blink,.eq i,.radar .sweep,.radar .blip,.hexes path,.rring,.vc{animation:none!important}.radar .blip{opacity:.7}}
+
+/* ---- home: small interactive decorations ---- */
+#home .deco .hexes path,#home .deco .radar,#home .deco .eq,#home .deco .plus,#home .deco .hudtxt,#home .reticle{pointer-events:auto}
+#home .hexes path{cursor:pointer;transition:filter .25s}
+#home .hexes path:hover,#home .hexes path.lit{animation:none;opacity:1;fill:color-mix(in srgb,currentColor 40%,transparent);filter:drop-shadow(0 0 6px currentColor)}
+#home .radar{cursor:crosshair;transition:opacity .3s,filter .3s}
+#home .radar:hover{opacity:1;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--ret) 60%,transparent))}
+#home .radar:hover .sweep{animation-duration:1.4s}
+#home .radar .ping{transform-box:fill-box;transform-origin:center;animation:rping 1.6s ease-out forwards}
+@keyframes rping{0%{opacity:1;transform:scale(.4)}100%{opacity:0;transform:scale(3.2)}}
+#home .eq i{transform-origin:bottom}
+#home .plus{box-sizing:content-box;width:12px;height:12px;padding:9px;margin:-9px;cursor:grab;touch-action:none;transition:opacity .2s,transform .2s,filter .2s}
+#home .plus:hover,#home .plus.drag{opacity:1;transform:scale(1.6) rotate(45deg);filter:drop-shadow(0 0 5px var(--glow))}
+#home .plus.drag{cursor:grabbing;transition:opacity .2s,filter .2s}
+#home .hudtxt{cursor:default;transition:color .4s,text-shadow .4s}
+#home .hudtxt:hover{color:var(--glow-soft);text-shadow:0 0 8px color-mix(in srgb,var(--glow) 70%,transparent)}
+#home .reticle{cursor:pointer;transition:border-color .3s,filter .3s}
+#home .reticle:hover{border-color:color-mix(in srgb,var(--ret) 60%,transparent);filter:drop-shadow(0 0 10px color-mix(in srgb,var(--ret) 45%,transparent))}
+#home .reticle:hover .rring{animation-duration:2.5s}
+#home .reticle .rpulse{position:absolute;inset:0;border-radius:50%;border:2px solid var(--ret);pointer-events:none;animation:rpulse .9s ease-out forwards}
+@keyframes rpulse{from{opacity:.9;transform:scale(.35)}to{opacity:0;transform:scale(1.35)}}
 </style>
 </head>
 <body>
@@ -2091,6 +2112,32 @@ $("calBtn").onclick=openCal;$("calBack").onclick=()=>show("home");$("calPlay").o
 $("calPrev").onclick=()=>{calM--;if(calM<0){calM=11;calY--}renderCal()};
 $("calNext").onclick=()=>{calM++;if(calM>11){calM=0;calY++}renderCal()};
 updateDailyCard();
+
+/* ---- home: small interactive decorations ---- */
+(()=>{const home=$("home");if(!home)return;
+  home.querySelectorAll(".deco .hexes path").forEach(p=>p.addEventListener("click",()=>p.classList.toggle("lit")));
+  const rad=home.querySelector(".deco .radar");
+  if(rad)rad.addEventListener("click",e=>{const r=rad.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*100,y=(e.clientY-r.top)/r.height*100;
+    const ns="http://www.w3.org/2000/svg",d=document.createElementNS(ns,"circle"),g=document.createElementNS(ns,"circle");
+    d.setAttribute("cx",x);d.setAttribute("cy",y);d.setAttribute("r","2.4");d.setAttribute("fill","currentColor");d.setAttribute("stroke","none");d.classList.add("blip");
+    g.setAttribute("cx",x);g.setAttribute("cy",y);g.setAttribute("r","4");g.classList.add("ping");
+    rad.append(d,g);setTimeout(()=>g.remove(),1700);setTimeout(()=>d.remove(),4500)});
+  const eq=home.querySelector(".deco .eq");
+  if(eq){const bars=[...eq.children];let last=-1;
+    const pluck=i=>{const b=bars[i];if(!b)return;b.animate([{transform:"scaleY(1)",opacity:.45},{transform:"scaleY(1.9)",opacity:1,offset:.18},{transform:"scaleY(.75)",offset:.45},{transform:"scaleY(1.12)",offset:.7},{transform:"scaleY(1)",opacity:.45}],{duration:600,easing:"ease-out"})};
+    eq.addEventListener("pointermove",e=>{const r=eq.getBoundingClientRect(),i=Math.max(0,Math.min(bars.length-1,Math.floor((e.clientX-r.left)/r.width*bars.length)));
+      if(i!==last){const step=last<0?0:Math.sign(i-last);if(last>=0)for(let k=last+step;k!==i;k+=step)pluck(k);pluck(i);last=i}});
+    eq.addEventListener("pointerleave",()=>{last=-1})}
+  const ret=home.querySelector(".reticle");
+  if(ret)ret.addEventListener("click",()=>{const p=document.createElement("i");p.className="rpulse";ret.appendChild(p);setTimeout(()=>p.remove(),950)});
+  home.querySelectorAll(".deco .plus").forEach(el=>{
+    el.addEventListener("pointerdown",e=>{e.preventDefault();el.setPointerCapture(e.pointerId);el.classList.add("drag");
+      const box=home.getBoundingClientRect(),sr=el.getBoundingClientRect(),ox=e.clientX-sr.left,oy=e.clientY-sr.top;
+      const mv=ev=>{el.style.left=Math.max(0,Math.min(97,(ev.clientX-ox-box.left)/box.width*100))+"%";el.style.top=Math.max(0,Math.min(97,(ev.clientY-oy-box.top)/box.height*100))+"%"};
+      const up=()=>{el.classList.remove("drag");el.removeEventListener("pointermove",mv);el.removeEventListener("pointerup",up);el.removeEventListener("pointercancel",up)};
+      el.addEventListener("pointermove",mv);el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up)});
+  });
+})();
 </script>
 <script>addEventListener("load",()=>setTimeout(()=>{for(const r in REGIONS)for(const m of REGIONS[r].maps){const i=new Image();i.src=m.src}},800))</script>
 </body>
