@@ -324,7 +324,7 @@ button.cday.done{font:inherit;font-size:13px;padding:0;cursor:pointer}button.cda
 #home .radar .ping{transform-box:fill-box;transform-origin:center;animation:rping 1.6s ease-out forwards}
 @keyframes rping{0%{opacity:1;transform:scale(.4)}100%{opacity:0;transform:scale(3.2)}}
 #home .eq i{transform-origin:bottom}
-#home .plus{box-sizing:content-box;width:12px;height:12px;padding:9px;margin:-9px;cursor:grab;touch-action:none;transition:opacity .2s,transform .2s,filter .2s}
+#home .plus{z-index:30;box-sizing:content-box;width:12px;height:12px;padding:9px;margin:-9px;cursor:grab;touch-action:none;transition:opacity .2s,transform .2s,filter .2s}
 #home .plus:hover,#home .plus.drag{opacity:1;transform:scale(1.6) rotate(45deg);filter:drop-shadow(0 0 5px var(--glow))}
 #home .plus.drag{cursor:grabbing;transition:opacity .2s,filter .2s}
 #home .hudtxt{cursor:default;transition:color .4s,text-shadow .4s}
@@ -2158,7 +2158,9 @@ updateDailyCard();
   const ret=home.querySelector(".reticle");
   if(ret)ret.addEventListener("click",()=>{const p=document.createElement("i");p.className="rpulse";ret.appendChild(p);setTimeout(()=>p.remove(),950)});
   home.querySelectorAll(".deco .plus").forEach(el=>{
-    el.addEventListener("pointerdown",e=>{e.preventDefault();el.setPointerCapture(e.pointerId);el.classList.add("drag");
+    el.addEventListener("pointerdown",e=>{e.preventDefault();
+      if(el.parentNode!==home){const hb=home.getBoundingClientRect(),r0=el.getBoundingClientRect();home.appendChild(el);el.style.position="absolute";el.style.left=(r0.left-hb.left)/hb.width*100+"%";el.style.top=(r0.top-hb.top)/hb.height*100+"%"}
+      el.setPointerCapture(e.pointerId);el.classList.add("drag");
       const box=home.getBoundingClientRect(),sr=el.getBoundingClientRect(),ox=e.clientX-sr.left,oy=e.clientY-sr.top;
       const mv=ev=>{el.style.left=Math.max(0,Math.min(97,(ev.clientX-ox-box.left)/box.width*100))+"%";el.style.top=Math.max(0,Math.min(97,(ev.clientY-oy-box.top)/box.height*100))+"%"};
       const up=()=>{el.classList.remove("drag");el.removeEventListener("pointermove",mv);el.removeEventListener("pointerup",up);el.removeEventListener("pointercancel",up)};
