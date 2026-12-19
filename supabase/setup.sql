@@ -196,3 +196,79 @@ grant execute on function
   public.guessr_leaderboard(text),
   public.guessr_flag(text, text, text, text)
 to anon, authenticated;
+
+-- ---------- shiny leaderboard ----------
+create table if not exists public.shinies(
+  player_id uuid primary key references public.players(id) on delete cascade,
+  count int not null default 0 check (count between 0 and 1000),
+  updated_at timestamptz not null default now()
+);
+alter table public.shinies enable row level security;
+revoke all on public.shinies from anon, authenticated;
+
+create or replace function public.guessr_shinies_set(p_token text, p_count int) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+declare v_pid uuid; v_now int;
+begin
+  select player_id into v_pid from sessions
+   where token_hash = guessr_hash(p_token) and last_used > now() - interval '180 days';
+  if v_pid is null then return json_build_object('error', 'signed_out'); end if;
+  if p_count is null or p_count < 0 or p_count > 1000 then return json_build_object('error', 'bad_count'); end if;
+  insert into shinies(player_id, count) values (v_pid, p_count)
+  on conflict (player_id) do update
+    set count = excluded.count, updated_at = now()
+    where shinies.count < excluded.count;
+  select count into v_now from shinies where player_id = v_pid;
+  return json_build_object('count', v_now);
+end $$;
+
+create or replace function public.guessr_shiny_board()
+returns table(ign text, shinies int, last_caught timestamptz)
+language sql stable security definer set search_path = public, extensions as $$
+  select p.ign, s.count, s.updated_at
+    from shinies s join players p on p.id = s.player_id
+   where s.count > 0
+   order by 2 desc, 3 asc
+   limit 100
+$$;
+
+revoke execute on function public.guessr_shinies_set(text, int), public.guessr_shiny_board() from public;
+grant execute on function public.guessr_shinies_set(text, int), public.guessr_shiny_board() to anon, authenticated;
+
+-- ---------- daily leaderboard ----------
+create table if not exists public.daily_scores(
+  player_id uuid not null references public.players(id) on delete cascade,
+  day date not null,
+  score int not null check (score between 0 and 25000),
+  at timestamptz not null default now(),
+  primary key (player_id, day)
+);
+alter table public.daily_scores enable row level security;
+revoke all on public.daily_scores from anon, authenticated;
+
+create or replace function public.guessr_daily_submit(p_token text, p_score int) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+declare v_pid uuid; v_day date := (now() at time zone 'America/New_York')::date; v_score int; v_rank int;
+begin
+  select player_id into v_pid from sessions
+   where token_hash = guessr_hash(p_token) and last_used > now() - interval '180 days';
+  if v_pid is null then return json_build_object('error', 'signed_out'); end if;
+  if p_score is null or p_score < 0 or p_score > 25000 then return json_build_object('error', 'bad_score'); end if;
+  insert into daily_scores(player_id, day, score) values (v_pid, v_day, p_score) on conflict do nothing;
+  select score into v_score from daily_scores where player_id = v_pid and day = v_day;
+  select count(*) + 1 into v_rank from daily_scores where day = v_day and score > v_score;
+  return json_build_object('rank', v_rank, 'score', v_score);
+end $$;
+
+create or replace function public.guessr_daily_board()
+returns table(ign text, score int, at timestamptz)
+language sql stable security definer set search_path = public, extensions as $$
+  select p.ign, d.score, d.at
+    from daily_scores d join players p on p.id = d.player_id
+   where d.day = (now() at time zone 'America/New_York')::date
+   order by d.score desc, d.at asc
+   limit 100
+$$;
+
+revoke execute on function public.guessr_daily_submit(text, int), public.guessr_daily_board() from public;
+grant execute on function public.guessr_daily_submit(text, int), public.guessr_daily_board() to anon, authenticated;
