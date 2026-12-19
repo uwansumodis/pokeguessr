@@ -334,6 +334,10 @@ button.cday.done{font:inherit;font-size:13px;padding:0;cursor:pointer}button.cda
 #home .reticle:hover .rring{animation-duration:2.5s}
 #home .reticle .rpulse{position:absolute;inset:0;border-radius:50%;border:2px solid var(--ret);pointer-events:none;animation:rpulse .9s ease-out forwards}
 @keyframes rpulse{from{opacity:.9;transform:scale(.35)}to{opacity:0;transform:scale(1.35)}}
+
+/* game feel: no text selection or tap flash, except where you type */
+*{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}
 </style>
 </head>
 <body>
@@ -1572,7 +1576,9 @@ const TIME_LIMIT = 30, ZOOM = 3, VIEW_PX = 300, ZMAX = 5, ROUND_HINTS = 2, TIMED
 let mode, rounds, idx, scores, pickedRegion, guess, locked, timer, left, mapIdx=0, hintsLeft=0, zoomNow=1, hintsUsed=0, zoomStep=1;
 
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
-function show(id){["home","end","board","stats","cal"].forEach(s=>$(s).classList.toggle("on",s===id));$("game").classList.toggle("on",id==="game")}
+let routing=false;const ROUTE={board:"#leaderboard",stats:"#stats",cal:"#calendar",game:"#play"};
+function setRoute(hsh,replace){if(routing||location.hash===hsh||(!hsh&&!location.hash))return;try{history[replace?"replaceState":"pushState"](null,"",hsh||location.pathname+location.search)}catch(e){}}
+function show(id){["home","end","board","stats","cal"].forEach(s=>$(s).classList.toggle("on",s===id));$("game").classList.toggle("on",id==="game");setRoute(ROUTE[id]||"",location.hash==="#play"&&id!=="game")}
 const sumPts=()=>scores.reduce((a,b)=>a+b.pts,0);
 
 /* ---- 5-sided region picker (pentagonal prism) ---- */
@@ -1624,7 +1630,7 @@ function hud(){
   $("hudR").textContent="Round "+(idx+1)+" of "+rounds.length+"  |  "+sumPts()+" pts"+(t?"  |  "+Math.max(left,0)+"s":"");
   $("hudR").classList.toggle("low",t&&left<=10);
 }
-function start(m,dk){if(m==="daily"){dk=dk||todayKey();if(loadDaily()[dk]!=null)return;dailyKeyPlaying=dk}mode=m;hintsLeft=m==="timed"?TIMED_HINTS:ROUND_HINTS;rounds=m==="daily"?dailyRounds(dk):shuffle(SPOTS).slice(0,ROUNDS);idx=0;scores=[];show("game");loadRound()}
+function start(m,dk){clearRun();if(m==="daily"){dk=dk||todayKey();if(loadDaily()[dk]!=null)return;dailyKeyPlaying=dk}mode=m;hintsLeft=m==="timed"?TIMED_HINTS:ROUND_HINTS;rounds=m==="daily"?dailyRounds(dk):shuffle(SPOTS).slice(0,ROUNDS);idx=0;scores=[];show("game");loadRound()}
 function setMap(r,i){
   const R=REGIONS[r],M=R.maps[i||0],m=$("map"),multi=R.maps.length>1;
   mapIdx=i||0;$("hoverLoc").textContent="";
@@ -1653,7 +1659,7 @@ document.querySelector(".wtitle").addEventListener("click",e=>{if($("mapbox").cl
 document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(!$("confirm").hidden)$("cNo").click();else if(!$("mapbox").hidden)openWin(false)});
 function showStep(step){$("regionPick").hidden=step!=="region";$("mapStep").hidden=step!=="map";$("mapbox").classList.toggle("pick",step==="region")}
 
-function startTimer(){clearInterval(timer);timer=setInterval(()=>{left--;hud();if(left<=0){clearInterval(timer);submit(true)}},1000)}
+function startTimer(){if(resumeLeft!=null){left=resumeLeft;resumeLeft=null}clearInterval(timer);timer=setInterval(()=>{left--;hud();if(left<=0){clearInterval(timer);submit(true)}},1000)}
 /* start zoom shows about VIEW_PX source pixels across, so big and small screenshots show a similar slice of the game */
 function startZoom(s){
   const img=$("shot");img.style.transition="none";
@@ -1796,7 +1802,7 @@ $("guessbtn").onclick=()=>{
 
 $("quitBtn").onclick=()=>{clearInterval(timer);$("confirm").hidden=false};
 $("cNo").onclick=()=>{$("confirm").hidden=true;if(mode==="timed"&&!locked)startTimer()};
-$("cYes").onclick=()=>{clearInterval(timer);$("confirm").hidden=true;$("result").classList.remove("on");openWin(false);show("home")};
+$("cYes").onclick=()=>{clearRun();clearInterval(timer);$("confirm").hidden=true;$("result").classList.remove("on");openWin(false);show("home")};
 function fillEnd(rows,dkey){
   const R=$("recap");R.textContent="";
   rows.forEach(r=>{const tr=R.insertRow();r.forEach(v=>{tr.insertCell().textContent=v})});
@@ -1806,18 +1812,18 @@ function fillEnd(rows,dkey){
 function showDailyResult(k){
   const d=loadDaily();if(d[k]==null)return;const rows=loadDailyDetail()[k]||[];
   mode="daily";$("endLb").hidden=true;$("again").textContent="Calendar";
-  $("total").textContent=d[k]+" / "+ROUNDS*MAXPTS;fillEnd(rows,k);
+  $("total").textContent=d[k]+" / "+ROUNDS*MAXPTS;fillEnd(rows,k);setTimeout(()=>setRoute("#day/"+k),0);
   if(!rows.length){const c=$("recap").insertRow().insertCell();c.colSpan=3;c.textContent="Round details weren't saved for this day.";c.style.textAlign="center"}
   show("end");
 }
-function finish(){
+function finish(){clearRun();
   if(mode==="daily")recordDaily(sumPts());
   $("again").textContent=mode==="daily"?"Calendar":"Play again";
   statGame(mode,sumPts());
   $("endLb").hidden=mode!=="timed";if(mode==="timed")recordTimed(sumPts());
   $("total").textContent=sumPts()+" / "+rounds.length*MAXPTS;
   fillEnd(scores.map(s=>[s.name,s.detail,s.pts]),mode==="daily"?(dailyKeyPlaying||todayKey()):null);
-  show("end");
+  show("end");if(mode==="daily")setRoute("#day/"+(dailyKeyPlaying||todayKey()),true);
 }
 $("again").onclick=()=>mode==="daily"?openCal():start(mode);
 $("toHome").onclick=()=>show("home");
@@ -2159,6 +2165,39 @@ updateDailyCard();
       el.addEventListener("pointermove",mv);el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up)});
   });
 })();
+
+
+/* ---- keep an unfinished game if the page is refreshed by accident ---- */
+var resumeLeft=null;
+function clearRun(){store.set("pg-run",null)}
+function saveRun(){if(!$("game").classList.contains("on")||!rounds||!rounds.length)return;
+  store.set("pg-run",JSON.stringify({t:Date.now(),mode,dk:dailyKeyPlaying,ids:rounds.map(r=>SPOTS.indexOf(r)),names:rounds.map(r=>r.name),
+    idx:Math.max(idx,scores.length),scores,hintsLeft,left:mode==="timed"&&!locked?left:null}))}
+function resumeRun(){let st;try{st=JSON.parse(store.get("pg-run")||"null")}catch(e){}
+  if(!st||Date.now()-st.t>6*3600e3){clearRun();return false}
+  const rs=st.ids.map(i=>SPOTS[i]);if(rs.some((r,i)=>!r||r.name!==st.names[i])){clearRun();return false}
+  if(st.mode==="daily"&&loadDaily()[st.dk]!=null){clearRun();return false}
+  mode=st.mode;dailyKeyPlaying=st.dk||null;rounds=rs;scores=st.scores||[];hintsLeft=st.hintsLeft;idx=st.idx;
+  if(idx>=rounds.length){finish();return true}
+  resumeLeft=st.left;show("game");loadRound();return true}
+addEventListener("pagehide",saveRun);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveRun()});
+addEventListener("beforeunload",e=>{if($("game").classList.contains("on")){saveRun();e.preventDefault();e.returnValue=""}});
+/* ---- remember the screen in the address so refresh / back work ---- */
+function route(){const hs=location.hash;routing=true;
+  try{
+    if($("game").classList.contains("on")){routing=false;history.pushState(null,"","#play");$("quitBtn").click();return}
+    const m=hs.match(/^#day\/(\d{4}-\d\d-\d\d)$/);
+    if(hs==="#leaderboard")openBoard();
+    else if(hs==="#stats")$("statsBtn").click();
+    else if(hs==="#calendar")openCal();
+    else if(m&&loadDaily()[m[1]]!=null)showDailyResult(m[1]);
+    else show("home");
+  }finally{routing=false}
+  if(location.hash==="#play")try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
+}
+addEventListener("popstate",route);
+if(!resumeRun())route();
 </script>
 <script>addEventListener("load",()=>setTimeout(()=>{for(const r in REGIONS)for(const m of REGIONS[r].maps){const i=new Image();i.src=m.src}},800))</script>
 </body>
